@@ -1,2 +1,3 @@
 # Build output from build.sh
 /dist/
+__pycache__/

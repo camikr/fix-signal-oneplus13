@@ -1,7 +1,6 @@
 # Pulls a stock oplusstanvbk.img out of a published OnePlus firmware archive and
-# commits it. Ported from stmtc233/fix-signal-oneplus13's update-module-from-archive.yml,
-# split so that syncing and releasing stay separate steps: the image must be
-# verified on a real device before it is published to users.
+# commits a test candidate, preserving the other Android generation and the
+# stable update feed. Device validation precedes promotion to stable.
 name: Sync firmware image
 
 on:
@@ -62,8 +61,14 @@ jobs:
 
           test -s picked.json || { echo "::error::No firmware asset matched ${DEVICE}"; exit 1; }
 
+          FIRMWARE_VERSION=$(jq -r .version picked.json)
+          case "$FIRMWARE_VERSION" in
+            16.*|17.*) ;;
+            *) echo "::error::Unreviewed firmware generation ${FIRMWARE_VERSION}"; exit 1 ;;
+          esac
           {
-            echo "FIRMWARE_VERSION=$(jq -r .version picked.json)"
+            echo "FIRMWARE_VERSION=${FIRMWARE_VERSION}"
+            echo "ANDROID_VERSION=${FIRMWARE_VERSION%%.*}"
             echo "ASSET_NAME=$(jq -r .name picked.json)"
             echo "ASSET_URL=$(jq -r .url picked.json)"
             echo "UPSTREAM_TAG=$(jq -r .tag picked.json)"
@@ -73,7 +78,7 @@ jobs:
       - name: Skip when already current
         run: |
           set -euo pipefail
-          CURRENT=$(grep -E '^version=' module.prop | cut -d= -f2-)
+          CURRENT=$(sed -n 's/^version=//p' "nvbk/${ANDROID_VERSION}/firmware.prop")
           if [ "$CURRENT" = "${FIRMWARE_VERSION}" ]; then
             echo "Already on ${CURRENT}; nothing to do."
             echo "SKIP=1" >> "$GITHUB_ENV"
@@ -97,32 +102,51 @@ jobs:
           image_path="$(find work/extracted -type f -name 'oplusstanvbk.img' -print -quit)"
           test -n "$image_path" || { echo "::error::oplusstanvbk.img not found in ${ASSET_NAME}"; exit 1; }
 
-          # Every PJZ110 build so far has produced exactly this size; a different
-          # size means the partition layout changed and needs a human look.
+          # ColorOS 17 grew the stock PJZ110 NV backup by 4096 bytes. Unknown
+          # generations or sizes require review before replacing the image.
+          case "$FIRMWARE_VERSION" in
+            16.*) expected_size=1110016 ;;
+            17.*) expected_size=1114112 ;;
+            *) echo "::error::Unreviewed firmware generation ${FIRMWARE_VERSION}"; exit 1 ;;
+          esac
           size=$(stat -c%s "$image_path")
-          if [ "$size" -ne 1110016 ]; then
-            echo "::error::Unexpected oplusstanvbk.img size ${size} (expected 1110016)"
+          if [ "$size" -ne "$expected_size" ]; then
+            echo "::error::Unexpected oplusstanvbk.img size ${size} (expected ${expected_size})"
             exit 1
           fi
 
-          cp "$image_path" nvbk/oplusstanvbk.img
-          echo "IMAGE_SHA256=$(sha256sum nvbk/oplusstanvbk.img | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          cp "$image_path" "nvbk/${ANDROID_VERSION}/oplusstanvbk.img"
+          printf 'version=%s\n' "$FIRMWARE_VERSION" > "nvbk/${ANDROID_VERSION}/firmware.prop"
+          echo "IMAGE_SHA256=$(sha256sum "nvbk/${ANDROID_VERSION}/oplusstanvbk.img" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Update module metadata
         if: env.SKIP == '0'
         run: |
           set -euo pipefail
-          VERSION_CODE=$(echo "${FIRMWARE_VERSION}" | awk -F. '{ printf("%d%02d%02d%03d", $1, $2, $3, $4) }')
+          # A later Android 16 image must still increase the universal package's
+          # versionCode, even when its firmware number is below Android 17's.
+          FIRMWARE_CODE=$(echo "${FIRMWARE_VERSION}" | awk -F. '{ printf("%d%02d%02d%03d", $1, $2, $3, $4) }')
+          CURRENT_CODE=$(grep -E '^versionCode=' module.prop | cut -d= -f2-)
+          VERSION_CODE=$((CURRENT_CODE + 1))
+          if [ "$FIRMWARE_CODE" -gt "$VERSION_CODE" ]; then VERSION_CODE=$FIRMWARE_CODE; fi
+          CANDIDATE_VERSION="${FIRMWARE_VERSION}-test1"
           echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
+          echo "CANDIDATE_VERSION=${CANDIDATE_VERSION}" >> "$GITHUB_ENV"
 
-          sed -i -E "s/^version=.*/version=${FIRMWARE_VERSION}/" module.prop
+          sed -i -E "s/^version=.*/version=${CANDIDATE_VERSION}/" module.prop
           sed -i -E "s/^versionCode=.*/versionCode=${VERSION_CODE}/" module.prop
-          sed -i -E "s|^updateJson=.*|updateJson=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/update.json|" module.prop
+          sed -i -E "s|^updateJson=.*|updateJson=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/update-candidate.json|" module.prop
 
           # Built with jq rather than a heredoc: an indented heredoc terminator
           # inside a YAML block scalar never closes, and this validates by construction.
-          jq -n             --arg version "${FIRMWARE_VERSION}"             --argjson versionCode "${VERSION_CODE}"             --arg zipUrl "https://github.com/${GITHUB_REPOSITORY}/releases/download/${FIRMWARE_VERSION}/fix-signal-oneplus13-${FIRMWARE_VERSION}.zip"             --arg changelog "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/CHANGELOG.md"             '{version: $version, versionCode: $versionCode, zipUrl: $zipUrl, changelog: $changelog}'             > update.json
-          cat update.json
+          jq -n \
+            --arg version "${CANDIDATE_VERSION}" \
+            --argjson versionCode "${VERSION_CODE}" \
+            --arg zipUrl "https://github.com/${GITHUB_REPOSITORY}/releases/download/${CANDIDATE_VERSION}/fix-signal-oneplus13-${CANDIDATE_VERSION}.zip" \
+            --arg changelog "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/CHANGELOG.md" \
+            '{version: $version, versionCode: $versionCode, zipUrl: $zipUrl, changelog: $changelog}' \
+            > update-candidate.json
+          cat update-candidate.json
 
       - name: Record in changelog
         if: env.SKIP == '0'
@@ -134,12 +158,13 @@ jobs:
           entry=$(mktemp)
           {
             echo
-            echo "## ${FIRMWARE_VERSION}"
+            echo "## ${CANDIDATE_VERSION}"
             echo
-            echo "- \`nvbk/oplusstanvbk.img\` synced from \`${ASSET_NAME}\`"
+            echo "- \`nvbk/${ANDROID_VERSION}/oplusstanvbk.img\` synced from \`${ASSET_NAME}\`"
             echo "  - source: \`${{ inputs.source_repo }}\` release \`${UPSTREAM_TAG}\` (published ${UPSTREAM_PUBLISHED})"
             echo "  - image SHA256: \`${IMAGE_SHA256}\`"
             echo "  - archive SHA256: \`${ARCHIVE_SHA256}\`"
+            echo "- Test candidate; the stable update feed is unchanged. Device validation is pending."
           } > "$entry"
 
           # Insert below the marker so the new entry lands under the title, not above
@@ -163,7 +188,7 @@ jobs:
           set -euo pipefail
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nvbk/oplusstanvbk.img module.prop update.json CHANGELOG.md
+          git add "nvbk/${ANDROID_VERSION}/oplusstanvbk.img" "nvbk/${ANDROID_VERSION}/firmware.prop" module.prop update-candidate.json CHANGELOG.md
           git commit -m "chore: sync ${{ inputs.device_code }} firmware ${FIRMWARE_VERSION}"
           git push
 
@@ -179,5 +204,6 @@ jobs:
             echo "| image SHA256 | \`${IMAGE_SHA256}\` |"
             echo "| versionCode | ${VERSION_CODE} |"
             echo
-            echo "Verify on a device, then push tag \`${FIRMWARE_VERSION}\` to publish."
+            echo "Push tag \`${CANDIDATE_VERSION}\` to publish a prerelease for testing."
+            echo "Stable update.json is unchanged; promote only after device validation."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -6,6 +6,7 @@ on:
   push:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+.[0-9]+-test[0-9]+'
 
 permissions:
   contents: write
@@ -38,20 +39,27 @@ jobs:
           echo "ZIP=${ZIP}" >> "$GITHUB_ENV"
           unzip -l "${ZIP}"
           echo "ZIP_SHA256=$(sha256sum "${ZIP}" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-          echo "IMAGE_SHA256=$(sha256sum nvbk/oplusstanvbk.img | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          for android in 16 17; do
+            echo "IMAGE_${android}_SHA256=$(sha256sum "nvbk/${android}/oplusstanvbk.img" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+            echo "FIRMWARE_${android}=$(sed -n 's/^version=//p' "nvbk/${android}/firmware.prop")" >> "$GITHUB_ENV"
+          done
 
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
+          prerelease: ${{ contains(github.ref_name, '-test') }}
           files: ${{ env.ZIP }}
           body: |
-            Signal fix for OnePlus 13 CN (PJZ110) on OxygenOS 16.
+            Signal fix for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.
 
-            `nvbk/oplusstanvbk.img` is the stock image from PJZ110 firmware `${{ github.ref_name }}`.
+            The image is selected again on every boot, including after a system OTA.
+            Bundled PJZ110 firmware: Android 16 `${{ env.FIRMWARE_16 }}`, Android 17 `${{ env.FIRMWARE_17 }}`.
+            Test prereleases do not update the stable feed. See the changelog for device validation status.
 
             | artifact | SHA256 |
             | --- | --- |
             | `${{ env.ID }}-${{ github.ref_name }}.zip` | `${{ env.ZIP_SHA256 }}` |
-            | `nvbk/oplusstanvbk.img` | `${{ env.IMAGE_SHA256 }}` |
+            | `nvbk/16/oplusstanvbk.img` | `${{ env.IMAGE_16_SHA256 }}` |
+            | `nvbk/17/oplusstanvbk.img` | `${{ env.IMAGE_17_SHA256 }}` |
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).

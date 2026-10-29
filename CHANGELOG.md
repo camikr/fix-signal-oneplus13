@@ -2,6 +2,29 @@
 
 <!-- new entries are inserted directly below this line -->
 
+## 17.0.0.103-test1
+
+- Test candidate: both stock images are included, selected by Android SDK on every boot rather than pinned during installation.
+  - Android 16: `nvbk/16/oplusstanvbk.img`, firmware `16.0.10.501`, 1110016 bytes; SHA256 `2cb7cca37abdd3c199f4c01d36e0c8119ce5cbc15a6652b6296b64ff82d11cfa` (identical to the previous stable module).
+  - Android 17: `nvbk/17/oplusstanvbk.img`, firmware `17.0.0.103`, 1114112 bytes; SHA256 `3ea8e782b56be72bcd092b57b6324d914382d376d59c797eaf96a25d20d89431` (identical to the image tested by the maintainer).
+- Removed the phone-model check. Installation accepts Android 16 / 17, validates both image sizes and rejects unknown Android generations. Boot rejects an unknown generation or an invalid selected image before changing the partition symlink.
+- The legacy stable `update.json` remains on `16.0.10.501`; the candidate has a separate `update-candidate.json`. Existing stable users are not offered the unvalidated universal package.
+- Firmware sync preserves the other generation's image and updates only the candidate feed; package version codes increase even when updating the Android 16 image.
+- The previous single-image Android 17 build was tested on the maintainer's phone. This universal package still requires physical-device validation on Android 16 and 17 before promotion to the stable feed.
+
+## 17.0.0.103
+
+- `nvbk/oplusstanvbk.img` synced from `PJZ110_17.0.0.103-CN01_CN-image-firmware.7z`
+  - source: [stmtc233/oneplus_archive release PJZ110_17.0.0.103(CN01)_CN](https://github.com/stmtc233/oneplus_archive/releases/tag/PJZ110_17.0.0.103%28CN01%29_CN) (published 2026-10-15T09:44:13Z)
+  - image SHA256: `3ea8e782b56be72bcd092b57b6324d914382d376d59c797eaf96a25d20d89431`
+  - archive SHA256: `5f80b025b28287560bc71d616bf014f0fcdbde6ed1a5021d4e9ae8645b06071f` (verified against the GitHub asset digest)
+- Targets OxygenOS 17. Keep module `16.0.10.501` for OxygenOS 16.
+- The stock image is now 1114112 bytes (previously 1110016); updated build and firmware-sync size checks for the new firmware generation.
+- Image bytes also match `stmtc233/fix-signal-oneplus13` commit `1892b69`.
+- The maintainer reports successful device validation on OxygenOS 17.
+- Installation now checks the running Android generation against the bundled firmware and rejects unknown or mismatched versions (including Android 16 for this release).
+- Installation also rejects a missing, unreadable or incorrectly sized firmware image.
+
 ## 16.0.10.501
 
 Fork of [K58/fix-signal-oneplus13](https://github.com/K58/fix-signal-oneplus13), focused solely on fixing signal on OxygenOS 16.

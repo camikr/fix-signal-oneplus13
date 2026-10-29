@@ -1,6 +1,8 @@
 # fix-signal-oneplus13
 
-Fix signal for OnePlus 13 CN (PJZ110) on OxygenOS 16.
+Fix signal for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.
+
+This checkout is a **test candidate** for automatic image selection. The Android 17 image worked in the maintainer's previous single-image build; the universal package still needs physical-device validation, especially on OxygenOS 16. The stable update feed remains on `16.0.10.501`.
 
 [Download](https://github.com/YoungReckless4/fix-signal-oneplus13/releases)
 
@@ -22,17 +24,32 @@ Fix signal for OnePlus 13 CN (PJZ110) on OxygenOS 16.
 
 Install the zip in Magisk (or another root manager) and reboot.
 
+The installer accepts Android 16 or 17 and checks both bundled image sizes. Unknown Android generations are rejected. The module is intended for OnePlus 13 CN (PJZ110); the installer does not check the phone model.
+
 That is all there is to it — there is no button to press and nothing to do around OTA updates.
 
 ## What it fixes
 
 On a OnePlus 13 CN running OxygenOS, the `oplusstanvbk` partition — the modem's NV backup — does not match the firmware. That shows up as weak or missing signal, SMS failing on SIM2, and 5G SA not connecting.
 
-The module ships the stock `oplusstanvbk.img` taken from the matching ColorOS build for PJZ110. On every boot it attaches that image to a loop device and repoints the partition's symlink at it, so the modem reads the correct NV data. It also clears `ro.vendor.oplus.radio.sar_regionmark`, which otherwise limits transmit power.
+The module ships two stock `oplusstanvbk.img` files taken from ColorOS builds for PJZ110. On every boot it selects the image for the running Android generation, attaches it to a loop device and repoints the partition's symlink at it, so the modem reads that NV data. It also clears `ro.vendor.oplus.radio.sar_regionmark`, which otherwise limits transmit power.
 
 **The module never writes to any partition.** It only redirects a symlink in `/dev`, which the system recreates on each boot. Uninstalling it and rebooting restores the original state.
 
-Because the shipped image is tied to a firmware version, keep the module on the release that matches your OxygenOS build. Version numbers follow the firmware, so module `16.0.10.501` carries the image from PJZ110 firmware `16.0.10.501`.
+| Running system | Bundled firmware | Image size | Device validation |
+| --- | --- | --- | --- |
+| Android 16 / OxygenOS 16 | `16.0.10.501` | 1110016 bytes | Original image preserved byte-for-byte; universal package untested |
+| Android 17 / OxygenOS 17 | `17.0.0.103` | 1114112 bytes | Image tested in the previous single-image build; universal package untested |
+
+Images come from [stmtc233/oneplus_archive](https://github.com/stmtc233/oneplus_archive/releases). Their source versions are recorded separately in `nvbk/16/firmware.prop` and `nvbk/17/firmware.prop`. ColorOS and OxygenOS build numbers do not establish compatibility on their own.
+
+## Module updates and system OTA
+
+The universal package keeps both images. An update through a root manager on Android 16 continues using the Android 16 image. After a system OTA to Android 17, the next boot selects the Android 17 image automatically. Selection is never pinned at installation. As with any system OTA, preserve or restore root using your root manager's instructions so the module can run after the update.
+
+Existing stable installations use `update.json`, which still points to `16.0.10.501`. The test candidate uses `update-candidate.json`; only users who explicitly install the candidate join that channel. The firmware-sync workflow updates only the candidate feed and the image for the selected Android generation. It does not change the other image or the stable feed.
+
+The package version identifies the most recently synced firmware and has a `-test1` suffix for candidates. `versionCode` increases for every firmware sync, including updates to the Android 16 image after an Android 17 image has shipped. Do not promote the universal package to `update.json` until its installation and boot behavior have been checked on physical devices running both supported generations. Automated selection tests cannot establish modem behavior on a phone.
 
 ## Troubleshooting
 

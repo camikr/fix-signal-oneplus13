@@ -13,12 +13,18 @@ jobs:
 
       # The module scripts run under Android's sh (mksh/ash), not bash.
       - name: Run ShellCheck
-        run: shellcheck -s sh customize.sh post-fs-data.sh
+        run: shellcheck -x -s sh build.sh customize.sh firmware.sh post-fs-data.sh
+
+      - name: Test firmware selection and installation
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build module
+        run: sh ./build.sh
 
       - name: Reject CRLF in shipped text files
         run: |
           set -euo pipefail
-          bad=$(grep -rlU $'\r' customize.sh post-fs-data.sh system.prop module.prop META-INF || true)
+          bad=$(grep -rlU $'\r' customize.sh firmware.sh post-fs-data.sh system.prop module.prop META-INF nvbk/16/firmware.prop nvbk/17/firmware.prop || true)
           if [ -n "$bad" ]; then
             echo "::error::CRLF line endings would break these on Android:"
             echo "$bad"

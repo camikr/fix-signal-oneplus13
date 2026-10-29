@@ -11,7 +11,6 @@ MODDIR=${0%/*}
 # License of this file: Apache-2.0 License
 
 LOGFILE="${MODDIR}/post-fs-data.log"
-MODFILE="${MODDIR}/nvbk/oplusstanvbk.img"
 MODFILEMOUNTED="${MODDIR}/nvbk/mounted"
 
 # resetprop is provided by Magisk/KernelSU/APatch; getprop is the AOSP fallback
@@ -34,13 +33,37 @@ NVBK_PART="/dev/block/bootdevice/by-name/oplusstanvbk${SLOT}"
 exec > "$LOGFILE"
 exec 2>&1
 
+SDK=$(getprop ro.build.version.sdk)
+# shellcheck source=firmware.sh
+. "$MODDIR/firmware.sh"
+if ! select_firmware "$SDK" "$MODDIR"; then
+  echo "ERROR: Unsupported Android SDK ${SDK:-unknown} or invalid firmware metadata; leaving the partition symlink unchanged."
+  exit 1
+fi
+MODFILE=$IMAGE_PATH
+if [ ! -r "$MODFILE" ]; then
+  echo "ERROR: Firmware image $MODFILE is missing or unreadable"
+  exit 1
+fi
+ACTUAL_SIZE=$(wc -c < "$MODFILE" | tr -d '[:space:]')
+if [ "$ACTUAL_SIZE" != "$IMAGE_SIZE" ]; then
+  echo "ERROR: Firmware image size $ACTUAL_SIZE (expected $IMAGE_SIZE)"
+  exit 1
+fi
+
+echo "Android: $IMAGE_ANDROID (SDK $SDK)"
+echo "Firmware: $IMAGE_FIRMWARE"
+echo "Image: $MODFILE"
 echo "Slot: ${SLOT}"
 echo
 ls -laZ "$NVBK_PART"
 echo
 if [ -L "$NVBK_PART" ]; then
   rm -f "$MODFILEMOUNTED"
-  cp "$MODFILE" "$MODFILEMOUNTED"
+  if ! cp "$MODFILE" "$MODFILEMOUNTED"; then
+    echo "ERROR: Cannot copy firmware image; leaving the partition symlink unchanged."
+    exit 1
+  fi
 
   ORIG="$(readlink -fn "$NVBK_PART")"
   DEV="${ORIG}_mod"
