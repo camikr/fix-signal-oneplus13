@@ -6,7 +6,6 @@ on:
   push:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+.[0-9]+-test[0-9]+'
 
 permissions:
   contents: write
@@ -27,6 +26,12 @@ jobs:
             exit 1
           fi
           echo "ID=$(grep -E '^id=' module.prop | cut -d= -f2-)" >> "$GITHUB_ENV"
+          # Candidate status comes from the update channel, not a version suffix.
+          if grep -qE '^updateJson=.*/update-candidate[.]json$' module.prop; then
+            echo "PRERELEASE=true" >> "$GITHUB_ENV"
+          else
+            echo "PRERELEASE=false" >> "$GITHUB_ENV"
+          fi
 
       - name: Build module zip
         run: |
@@ -47,7 +52,7 @@ jobs:
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ contains(github.ref_name, '-test') }}
+          prerelease: ${{ env.PRERELEASE == 'true' }}
           files: ${{ env.ZIP }}
           body: |
             Signal fix for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.

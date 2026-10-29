@@ -1,7 +1,7 @@
 id=fix-signal-oneplus13
 name=Signal Fix for OnePlus 13
-version=17.0.0.103-test1
-versionCode=170000104
+version=17.0.0.103
+versionCode=170000105
 author=Fly, gl_hf
 description=Test build: automatic firmware selection for OxygenOS 16 / 17. Android 16 device validation pending.
 updateJson=https://raw.githubusercontent.com/YoungReckless4/fix-signal-oneplus13/main/update-candidate.json

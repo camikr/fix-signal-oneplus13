@@ -141,7 +141,7 @@ class FirmwareTests(unittest.TestCase):
         candidate = json.loads((ROOT / "update-candidate.json").read_text())
         self.assertEqual(stable["version"], "16.0.10.501")
         self.assertGreater(candidate["versionCode"], stable["versionCode"])
-        self.assertIn("-test", candidate["version"])
+        self.assertRegex(candidate["version"], r"^\d+\.\d+\.\d+\.\d+$")
         props = dict(
             line.split("=", 1)
             for line in (ROOT / "module.prop").read_text().splitlines()

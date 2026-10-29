@@ -49,7 +49,7 @@ The universal package keeps both images. An update through a root manager on And
 
 Existing stable installations use `update.json`, which still points to `16.0.10.501`. The test candidate uses `update-candidate.json`; only users who explicitly install the candidate join that channel. The firmware-sync workflow updates only the candidate feed and the image for the selected Android generation. It does not change the other image or the stable feed.
 
-The package version identifies the most recently synced firmware and has a `-test1` suffix for candidates. `versionCode` increases for every firmware sync, including updates to the Android 16 image after an Android 17 image has shipped. Do not promote the universal package to `update.json` until its installation and boot behavior have been checked on physical devices running both supported generations. Automated selection tests cannot establish modem behavior on a phone.
+The package version identifies the most recently synced firmware. Candidate status is recorded by the update channel and GitHub prerelease flag, without a suffix in the version or ZIP name. `versionCode` increases for every package update, including updates to the Android 16 image after an Android 17 image has shipped. Do not promote the universal package to `update.json` until its installation and boot behavior have been checked on physical devices running both supported generations. Automated selection tests cannot establish modem behavior on a phone.
 
 ## Troubleshooting
 
