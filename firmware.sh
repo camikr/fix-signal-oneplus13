@@ -1,13 +1,11 @@
 #!/system/bin/sh
 # These variables are outputs consumed by the scripts sourcing this file.
 # shellcheck disable=SC2034
-# Shared by the installer, boot script and builder. Select again at each boot:
-# installing on Android 16 must not pin that image after a system OTA to 17.
+# Shared by the installer, boot script and builder.
 # Usage: select_firmware <Android SDK> <module directory>
 # Sets IMAGE_ANDROID, IMAGE_SIZE, IMAGE_PATH and IMAGE_FIRMWARE on success.
 select_firmware() {
   case "$1" in
-    36) IMAGE_ANDROID=16; IMAGE_SIZE=1110016 ;;
     37) IMAGE_ANDROID=17; IMAGE_SIZE=1114112 ;;
     *) return 1 ;;
   esac

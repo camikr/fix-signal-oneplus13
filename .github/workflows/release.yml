@@ -26,45 +26,35 @@ jobs:
             exit 1
           fi
           echo "ID=$(grep -E '^id=' module.prop | cut -d= -f2-)" >> "$GITHUB_ENV"
-          # Candidate status comes from the update channel, not a version suffix.
-          if grep -qE '^updateJson=.*/update-candidate[.]json$' module.prop; then
-            echo "PRERELEASE=true" >> "$GITHUB_ENV"
-          else
-            echo "PRERELEASE=false" >> "$GITHUB_ENV"
-          fi
 
       - name: Build module zip
         run: |
           set -euo pipefail
-          # Same script developers run locally, so the tested zip and the
-          # published zip are produced identically.
+          # Same script developers run locally, so the tested and published
+          # payloads match.
           # Invoked via sh so a lost executable bit cannot break the release;
           # lint.yml separately enforces that the bit stays set in git.
           ZIP=$(sh ./build.sh "${GITHUB_WORKSPACE}/dist")
           echo "ZIP=${ZIP}" >> "$GITHUB_ENV"
           unzip -l "${ZIP}"
           echo "ZIP_SHA256=$(sha256sum "${ZIP}" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-          for android in 16 17; do
-            echo "IMAGE_${android}_SHA256=$(sha256sum "nvbk/${android}/oplusstanvbk.img" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-            echo "FIRMWARE_${android}=$(sed -n 's/^version=//p' "nvbk/${android}/firmware.prop")" >> "$GITHUB_ENV"
-          done
+          echo "IMAGE_17_SHA256=$(sha256sum nvbk/17/oplusstanvbk.img | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "FIRMWARE_17=$(sed -n 's/^version=//p' nvbk/17/firmware.prop)" >> "$GITHUB_ENV"
 
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ env.PRERELEASE == 'true' }}
+          prerelease: false
           files: ${{ env.ZIP }}
           body: |
-            Signal fix for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.
+            Signal fix for OnePlus 13 CN (PJZ110) on ColorOS.
 
-            The image is selected again on every boot, including after a system OTA.
-            Bundled PJZ110 firmware: Android 16 `${{ env.FIRMWARE_16 }}`, Android 17 `${{ env.FIRMWARE_17 }}`.
-            Test prereleases do not update the stable feed. See the changelog for device validation status.
+            The bundled image is applied on every boot.
+            Bundled PJZ110 firmware: `${{ env.FIRMWARE_17 }}`.
 
             | artifact | SHA256 |
             | --- | --- |
             | `${{ env.ID }}-${{ github.ref_name }}.zip` | `${{ env.ZIP_SHA256 }}` |
-            | `nvbk/16/oplusstanvbk.img` | `${{ env.IMAGE_16_SHA256 }}` |
             | `nvbk/17/oplusstanvbk.img` | `${{ env.IMAGE_17_SHA256 }}` |
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).

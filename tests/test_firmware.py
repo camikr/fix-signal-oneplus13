@@ -65,36 +65,34 @@ class FirmwareTests(unittest.TestCase):
     def boot_log(self):
         return (self.module / "post-fs-data.log").read_text()
 
-    def test_install_selects_running_android(self):
-        for sdk, android in (("36", "16"), ("37", "17")):
-            with self.subTest(android=android):
-                result = self.install(sdk)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                version = (self.module / "nvbk" / android / "firmware.prop").read_text()
-                self.assertIn(f"Android {android}: using firmware {version.strip().split('=', 1)[1]}", result.stdout)
-                self.assertTrue((self.module / "nvbk/16/oplusstanvbk.img").is_file())
-                self.assertTrue((self.module / "nvbk/17/oplusstanvbk.img").is_file())
+    def test_install_uses_android_17_image(self):
+        result = self.install("37")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        version = (self.module / "nvbk/17/firmware.prop").read_text().strip().split("=", 1)[1]
+        self.assertIn(f"Android 17: using firmware {version}", result.stdout)
+        self.assertTrue((self.module / "nvbk/17/oplusstanvbk.img").is_file())
+        self.assertFalse((self.module / "nvbk/16").exists())
         queries = (self.work / "property-queries.log").read_text().splitlines()
         self.assertNotIn("ro.boot.prjname", queries)
 
-    def test_install_rejects_unknown_or_missing_android(self):
-        for sdk in ("", "35", "38", "37junk"):
+    def test_install_rejects_other_android_versions(self):
+        for sdk in ("", "35", "36", "38", "37junk"):
             with self.subTest(sdk=sdk):
                 result = self.install(sdk)
                 self.assertEqual(result.returncode, 42)
-                self.assertIn("supports Android 16 and 17 only", result.stdout)
+                self.assertIn("supports Android 17 only", result.stdout)
 
-    def test_install_requires_image_for_future_system_ota(self):
+    def test_install_requires_image(self):
         (self.module / "nvbk/17/oplusstanvbk.img").unlink()
-        result = self.install("36")
+        result = self.install("37")
         self.assertEqual(result.returncode, 42)
         self.assertIn("Android 17 firmware image is missing", result.stdout)
 
     def test_install_rejects_wrong_sized_image(self):
-        (self.module / "nvbk/16/oplusstanvbk.img").write_bytes(b"bad image")
+        (self.module / "nvbk/17/oplusstanvbk.img").write_bytes(b"bad image")
         result = self.install("37")
         self.assertEqual(result.returncode, 42)
-        self.assertIn("Android 16 image size", result.stdout)
+        self.assertIn("Android 17 image size", result.stdout)
 
     def test_install_rejects_mismatched_metadata(self):
         (self.module / "nvbk/17/firmware.prop").write_text("version=16.0.10.501\n")
@@ -102,25 +100,30 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(result.returncode, 42)
         self.assertIn("firmware selection failed", result.stdout)
 
-    def test_boot_reselects_after_system_ota_and_rollback(self):
-        self.assertEqual(self.install("36").returncode, 0)
-        for sdk, android in (("36", "16"), ("37", "17"), ("36", "16")):
-            with self.subTest(android=android):
-                result = self.boot(sdk)
-                self.assertEqual(result.returncode, 99, result.stderr)
-                log = self.boot_log()
-                self.assertIn(f"Android: {android} (SDK {sdk})", log)
-                self.assertIn(f"Image: ./module/nvbk/{android}/oplusstanvbk.img", log)
-                self.assertIn("PARTITION_ACCESS", log)
+    def test_boot_uses_android_17_image(self):
+        self.assertEqual(self.install("37").returncode, 0)
+        result = self.boot("37")
+        self.assertEqual(result.returncode, 99, result.stderr)
+        log = self.boot_log()
+        self.assertIn("Android: 17 (SDK 37)", log)
+        self.assertIn("Image: ./module/nvbk/17/oplusstanvbk.img", log)
+        self.assertIn("PARTITION_ACCESS", log)
+
+    def test_boot_keeps_previous_log(self):
+        self.assertEqual(self.install("37").returncode, 0)
+        self.assertEqual(self.boot("37").returncode, 99)
+        self.assertEqual(self.boot("37").returncode, 99)
         previous = (self.module / "post-fs-data.log.1").read_text()
         self.assertIn("Android: 17 (SDK 37)", previous)
 
-    def test_unknown_android_stops_boot_before_partition_access(self):
-        result = self.boot("38")
-        self.assertEqual(result.returncode, 1)
-        log = self.boot_log()
-        self.assertIn("ERROR: Unsupported Android SDK 38", log)
-        self.assertNotIn("PARTITION_ACCESS", log)
+    def test_other_android_stops_boot_before_partition_access(self):
+        for sdk in ("36", "38"):
+            with self.subTest(sdk=sdk):
+                result = self.boot(sdk)
+                self.assertEqual(result.returncode, 1)
+                log = self.boot_log()
+                self.assertIn(f"ERROR: Unsupported Android SDK {sdk}", log)
+                self.assertNotIn("PARTITION_ACCESS", log)
 
     def test_bad_image_stops_boot_before_partition_access(self):
         (self.module / "nvbk/17/oplusstanvbk.img").write_bytes(b"bad image")
@@ -130,26 +133,24 @@ class FirmwareTests(unittest.TestCase):
         self.assertNotIn("PARTITION_ACCESS", self.boot_log())
 
     def test_missing_image_stops_boot_before_partition_access(self):
-        (self.module / "nvbk/16/oplusstanvbk.img").unlink()
-        result = self.boot("36")
+        (self.module / "nvbk/17/oplusstanvbk.img").unlink()
+        result = self.boot("37")
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing or unreadable", self.boot_log())
         self.assertNotIn("PARTITION_ACCESS", self.boot_log())
 
-    def test_legacy_feed_stays_on_android16_until_validation(self):
-        stable = json.loads((ROOT / "update.json").read_text())
-        candidate = json.loads((ROOT / "update-candidate.json").read_text())
-        self.assertEqual(stable["version"], "16.0.10.501")
-        self.assertGreater(candidate["versionCode"], stable["versionCode"])
-        self.assertRegex(candidate["version"], r"^\d+\.\d+\.\d+\.\d+$")
+    def test_update_feed_matches_module(self):
+        update = json.loads((ROOT / "update.json").read_text())
+        self.assertRegex(update["version"], r"^\d+\.\d+\.\d+\.\d+$")
         props = dict(
             line.split("=", 1)
             for line in (ROOT / "module.prop").read_text().splitlines()
             if "=" in line
         )
-        self.assertEqual(candidate["version"], props["version"])
-        self.assertEqual(candidate["versionCode"], int(props["versionCode"]))
-        self.assertTrue(props["updateJson"].endswith("/update-candidate.json"))
+        self.assertEqual(update["version"], props["version"])
+        self.assertEqual(update["versionCode"], int(props["versionCode"]))
+        self.assertTrue(props["updateJson"].endswith("/update.json"))
+        self.assertFalse((ROOT / "update-candidate.json").exists())
 
 
 if __name__ == "__main__":

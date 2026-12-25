@@ -4,7 +4,6 @@
 
 ## 17.0.2.300
 
-- Android 17 image updated to PJZ110 `17.0.2.300`; Android 16 image remains `16.0.10.501`.
+- Target changed to ColorOS (Android 17 only); removed the Android 16 image and dual-image selection.
 - Added module Action diagnostics (`action.sh`).
-- Author updated to `camikr`.
-- Universal package device validation still pending.
+- Single update feed (`update.json`); author `camikr`.

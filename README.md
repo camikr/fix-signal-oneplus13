@@ -1,8 +1,6 @@
 # fix-signal-oneplus13
 
-Fix signal for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.
-
-This checkout is a **test candidate** for automatic image selection. The Android 17 image matches firmware `17.0.2.300`; the universal package still needs physical-device validation. The stable update feed remains on `16.0.10.501`.
+Fix signal for OnePlus 13 CN (PJZ110) on ColorOS.
 
 [Download](https://github.com/camikr/fix-signal-oneplus13/releases)
 
@@ -24,32 +22,21 @@ This checkout is a **test candidate** for automatic image selection. The Android
 
 Install the zip in Magisk (or another root manager) and reboot.
 
-The installer accepts Android 16 or 17 and checks both bundled image sizes. Unknown Android generations are rejected. The module is intended for OnePlus 13 CN (PJZ110); the installer does not check the phone model.
-
-That is all there is to it — there is no button to press and nothing to do around OTA updates.
+The installer accepts Android 17 (SDK 37) only and checks the bundled image size. Other Android generations are rejected. The module is intended for OnePlus 13 CN (PJZ110); the installer does not check the phone model.
 
 ## What it fixes
 
-On a OnePlus 13 CN running OxygenOS, the `oplusstanvbk` partition — the modem's NV backup — does not match the firmware. That shows up as weak or missing signal, SMS failing on SIM2, and 5G SA not connecting.
+On a OnePlus 13 CN, the module redirects the `oplusstanvbk` partition — the modem's NV backup — to the bundled stock PJZ110 image from firmware `17.0.2.300`. It attaches the image to a loop device and repoints the partition's symlink at it, so the modem reads that NV data. It also clears `ro.vendor.oplus.radio.sar_regionmark`.
 
-The module ships two stock `oplusstanvbk.img` files taken from ColorOS builds for PJZ110. On every boot it selects the image for the running Android generation, attaches it to a loop device and repoints the partition's symlink at it, so the modem reads that NV data. It also clears `ro.vendor.oplus.radio.sar_regionmark`, which otherwise limits transmit power.
+The module bundles `nvbk/17/oplusstanvbk.img` (1114112 bytes) from PJZ110 `17.0.2.300` firmware; the source version is recorded in `nvbk/17/firmware.prop`.
 
 **The module never writes to any partition.** It only redirects a symlink in `/dev`, which the system recreates on each boot. Uninstalling it and rebooting restores the original state.
 
-| Running system | Bundled firmware | Image size | Device validation |
-| --- | --- | --- | --- |
-| Android 16 / OxygenOS 16 | `16.0.10.501` | 1110016 bytes | Original image preserved byte-for-byte; universal package untested |
-| Android 17 / OxygenOS 17 | `17.0.2.300` | 1114112 bytes | Image from firmware 17.0.2.300; universal package untested |
-
-The Android 16 image comes from [stmtc233/oneplus_archive](https://github.com/stmtc233/oneplus_archive/releases); the Android 17 image was extracted from PJZ110 `17.0.2.300` firmware. Their source versions are recorded separately in `nvbk/16/firmware.prop` and `nvbk/17/firmware.prop`. ColorOS and OxygenOS build numbers do not establish compatibility on their own.
-
 ## Module updates and system OTA
 
-The universal package keeps both images. An update through a root manager on Android 16 continues using the Android 16 image. After a system OTA to Android 17, the next boot selects the Android 17 image automatically. Selection is never pinned at installation. As with any system OTA, preserve or restore root using your root manager's instructions so the module can run after the update.
+The bundled image is applied on every boot instead of being pinned at installation. Keep root when applying system OTAs. If a newer firmware changes the PJZ110 `oplusstanvbk` image, update the bundled image.
 
-Existing stable installations use `update.json`, which still points to `16.0.10.501`. The test candidate uses `update-candidate.json`; only users who explicitly install the candidate join that channel. The firmware-sync workflow updates only the candidate feed and the image for the selected Android generation. It does not change the other image or the stable feed.
-
-The package version identifies the most recently synced firmware. Candidate status is recorded by the update channel and GitHub prerelease flag, without a suffix in the version or ZIP name. `versionCode` increases for every package update, including updates to the Android 16 image after an Android 17 image has shipped. Do not promote the universal package to `update.json` until its installation and boot behavior have been checked on physical devices running both supported generations. Automated selection tests cannot establish modem behavior on a phone.
+Module update checks use [update.json](https://raw.githubusercontent.com/camikr/fix-signal-oneplus13/main/update.json), which points at the latest release in this repository.
 
 ## Troubleshooting
 
@@ -85,7 +72,7 @@ Your device will **brick** if you relock the bootloader with any modification pr
 >   * To ensure this, after restoring the latest version of stock OS on your device, download the full OTA ROM (.zip) for that OS version and local install it TWICE: local install, then reboot, then local install it AGAIN.
 >   * Be very careful when rolling back to an older OS version. If your device has upgraded to an OS version with anti-rollback, downgrading to any earlier version will brick it. **Please read [the warning](#fix-signal-oneplus13) above.**
 > * **Google account must be removed.**
->   * On older ColorOS / OxygenOS versions, due to a critical bug, FRP (Factory Reset Protection, a.k.a. activation lock) prevents completing the initial setup, effectively bricking it.
+>   * On older ColorOS versions, due to a critical bug, FRP (Factory Reset Protection, a.k.a. activation lock) prevents completing the initial setup, effectively bricking it.
 
 ## Building
 
@@ -99,7 +86,7 @@ Produces `dist/fix-signal-oneplus13-<version>.zip`. CI runs the same script, so 
 
 ## Thanks to
 
-- [YoungReckless4](https://github.com/YoungReckless4) — dual-image automatic firmware selection, tests, build and release workflows this fork is based on
+- [YoungReckless4](https://github.com/YoungReckless4) — dual-image automatic firmware selection, tests, build and release workflows this repository is based on
 
 - [Fly / @K58](https://github.com/K58) — original module, which this repository is a fork of
 

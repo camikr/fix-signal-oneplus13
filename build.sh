@@ -31,26 +31,23 @@ for f in $PAYLOAD_FILES; do cp "$SRCDIR/$f" "$STAGE/"; done
 if grep -rlU "$(printf '\r')" \
       "$STAGE/action.sh" "$STAGE/customize.sh" "$STAGE/firmware.sh" "$STAGE/post-fs-data.sh" \
       "$STAGE/system.prop" "$STAGE/module.prop" "$STAGE/META-INF" \
-      "$STAGE/nvbk/16/firmware.prop" "$STAGE/nvbk/17/firmware.prop" 2>/dev/null | grep -q .; then
+      "$STAGE/nvbk/17/firmware.prop" 2>/dev/null | grep -q .; then
   echo "ERROR: CRLF line endings in staged payload" >&2
   exit 1
 fi
 
-# Use the same generation mapping as installation and boot, and require both
-# images so a module update on Android 16 is ready for a later system OTA to 17.
+# Use the same selection as installation and boot; require the Android 17 image.
 # shellcheck source=firmware.sh
 . "$SRCDIR/firmware.sh"
-for image_sdk in 36 37; do
-  if ! select_firmware "$image_sdk" "$STAGE"; then
-    echo "ERROR: invalid firmware metadata for SDK $image_sdk" >&2
-    exit 1
-  fi
-  size=$(wc -c < "$IMAGE_PATH" | tr -d '[:space:]')
-  if [ "$size" != "$IMAGE_SIZE" ]; then
-    echo "ERROR: Android $IMAGE_ANDROID image size $size (expected $IMAGE_SIZE)" >&2
-    exit 1
-  fi
-done
+if ! select_firmware 37 "$STAGE"; then
+  echo "ERROR: invalid firmware metadata for SDK 37" >&2
+  exit 1
+fi
+size=$(wc -c < "$IMAGE_PATH" | tr -d '[:space:]')
+if [ "$size" != "$IMAGE_SIZE" ]; then
+  echo "ERROR: Android $IMAGE_ANDROID image size $size (expected $IMAGE_SIZE)" >&2
+  exit 1
+fi
 
 if command -v zip >/dev/null 2>&1; then
   ( cd "$STAGE" && zip -qr "$ZIP" . )

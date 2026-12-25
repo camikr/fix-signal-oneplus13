@@ -24,7 +24,7 @@ jobs:
       - name: Reject CRLF in shipped text files
         run: |
           set -euo pipefail
-          bad=$(grep -rlU $'\r' action.sh customize.sh firmware.sh post-fs-data.sh system.prop module.prop META-INF nvbk/16/firmware.prop nvbk/17/firmware.prop || true)
+          bad=$(grep -rlU $'\r' action.sh customize.sh firmware.sh post-fs-data.sh system.prop module.prop META-INF nvbk/17/firmware.prop || true)
           if [ -n "$bad" ]; then
             echo "::error::CRLF line endings would break these on Android:"
             echo "$bad"
