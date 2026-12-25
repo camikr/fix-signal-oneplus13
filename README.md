@@ -2,9 +2,9 @@
 
 Fix signal for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17.
 
-This checkout is a **test candidate** for automatic image selection. The Android 17 image worked in the maintainer's previous single-image build; the universal package still needs physical-device validation, especially on OxygenOS 16. The stable update feed remains on `16.0.10.501`.
+This checkout is a **private test candidate** for automatic image selection. The Android 17 image was updated to firmware `17.0.2.300` from a user-supplied firmware package; the universal package still needs physical-device validation. The stable update feed remains on `16.0.10.501`.
 
-[Download](https://github.com/YoungReckless4/fix-signal-oneplus13/releases)
+[Download](https://github.com/camikr/fix-signal-oneplus13/releases)
 
 > [!WARNING]
 > **PSA: Anti-Rollback Protection**
@@ -39,15 +39,17 @@ The module ships two stock `oplusstanvbk.img` files taken from ColorOS builds fo
 | Running system | Bundled firmware | Image size | Device validation |
 | --- | --- | --- | --- |
 | Android 16 / OxygenOS 16 | `16.0.10.501` | 1110016 bytes | Original image preserved byte-for-byte; universal package untested |
-| Android 17 / OxygenOS 17 | `17.0.0.103` | 1114112 bytes | Image tested in the previous single-image build; universal package untested |
+| Android 17 / OxygenOS 17 | `17.0.2.300` | 1114112 bytes | User-supplied image; universal package untested |
 
-Images come from [stmtc233/oneplus_archive](https://github.com/stmtc233/oneplus_archive/releases). Their source versions are recorded separately in `nvbk/16/firmware.prop` and `nvbk/17/firmware.prop`. ColorOS and OxygenOS build numbers do not establish compatibility on their own.
+The Android 16 image comes from [stmtc233/oneplus_archive](https://github.com/stmtc233/oneplus_archive/releases); the Android 17 image was supplied from a PJZ110 `17.0.2.300` firmware package. Their source versions are recorded separately in `nvbk/16/firmware.prop` and `nvbk/17/firmware.prop`. ColorOS and OxygenOS build numbers do not establish compatibility on their own.
 
 ## Module updates and system OTA
 
 The universal package keeps both images. An update through a root manager on Android 16 continues using the Android 16 image. After a system OTA to Android 17, the next boot selects the Android 17 image automatically. Selection is never pinned at installation. As with any system OTA, preserve or restore root using your root manager's instructions so the module can run after the update.
 
 Existing stable installations use `update.json`, which still points to `16.0.10.501`. The test candidate uses `update-candidate.json`; only users who explicitly install the candidate join that channel. The firmware-sync workflow updates only the candidate feed and the image for the selected Android generation. It does not change the other image or the stable feed.
+
+This repository is private, so the raw GitHub update feeds are not reachable by the on-device updater without authentication. Install new builds manually from the GitHub Releases page.
 
 The package version identifies the most recently synced firmware. Candidate status is recorded by the update channel and GitHub prerelease flag, without a suffix in the version or ZIP name. `versionCode` increases for every package update, including updates to the Android 16 image after an Android 17 image has shipped. Do not promote the universal package to `update.json` until its installation and boot behavior have been checked on physical devices running both supported generations. Automated selection tests cannot establish modem behavior on a phone.
 

@@ -2,6 +2,13 @@
 
 <!-- new entries are inserted directly below this line -->
 
+## 17.0.2.300
+
+- Android 17 image updated from a user-supplied PJZ110 `17.0.2.300` firmware package.
+  - Android 17: `nvbk/17/oplusstanvbk.img`, firmware `17.0.2.300`, 1114112 bytes; SHA256 `44b49c9c78eeb6142448f1e7769f9c866bd258f1cec8b3d87d446bfa0273d70b`
+- Android 16 image unchanged (`16.0.10.501`) and the stable `update.json` feed unchanged.
+- Private build for personal testing; universal package device validation still pending.
+
 ## 17.0.0.103
 
 - Test candidate: both stock images are included, selected by Android SDK on every boot rather than pinned during installation.
