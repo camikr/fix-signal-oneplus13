@@ -160,11 +160,9 @@ jobs:
             echo
             echo "## ${CANDIDATE_VERSION}"
             echo
-            echo "- \`nvbk/${ANDROID_VERSION}/oplusstanvbk.img\` synced from \`${ASSET_NAME}\`"
-            echo "  - source: \`${{ inputs.source_repo }}\` release \`${UPSTREAM_TAG}\` (published ${UPSTREAM_PUBLISHED})"
-            echo "  - image SHA256: \`${IMAGE_SHA256}\`"
-            echo "  - archive SHA256: \`${ARCHIVE_SHA256}\`"
-            echo "- Test candidate; the stable update feed is unchanged. Device validation is pending."
+            echo "- Android ${ANDROID_VERSION} image updated to PJZ110 \`${FIRMWARE_VERSION}\`."
+            echo "- Image SHA256: \`${IMAGE_SHA256}\`"
+            echo "- Test candidate; the stable update feed is unchanged."
           } > "$entry"
 
           # Insert below the marker so the new entry lands under the title, not above

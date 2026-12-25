@@ -61,6 +61,10 @@ If signal does not improve, check the log the module writes on each boot:
 
 The previous boot is kept alongside it as `post-fs-data.log.1`. A healthy log ends with a symlink pointing at a `_mod` loop device and contains no `ERROR:` lines.
 
+### Action diagnostics
+
+The module ships an `action.sh`. Tap the **Action** button on the module card (Magisk, KernelSU, APatch) to print a read-only summary: Android build and SDK, selected image and firmware, image size and SHA256, partition symlink target, loop device state, and the last lines of the boot log. A healthy result ends with `Status: OK`.
+
 ## Relocking the bootloader
 
 **Please don't.**
@@ -89,7 +93,7 @@ Your device will **brick** if you relock the bootloader with any modification pr
 ./build.sh
 ```
 
-Produces `dist/fix-signal-oneplus13-<version>.zip`. CI runs the same script, so a locally built zip is identical to a published one.
+Produces `dist/fix-signal-oneplus13-<version>.zip`. CI runs the same script, so a locally built zip has the same payload as a published one; byte-level hashes can differ depending on the archiver. Use the SHA256 published with the release when verifying a download.
 
 ----
 

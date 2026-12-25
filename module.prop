@@ -1,7 +1,7 @@
 id=fix-signal-oneplus13
 name=Signal Fix for OnePlus 13
 version=17.0.2.300
-versionCode=170002301
-author=Fly, gl_hf
+versionCode=170002302
+author=camikr
 description=Automatic dual-firmware selection for OnePlus 13 CN (PJZ110) on OxygenOS 16 / 17. Android 17 image from firmware 17.0.2.300.
 updateJson=https://raw.githubusercontent.com/camikr/fix-signal-oneplus13/main/update-candidate.json

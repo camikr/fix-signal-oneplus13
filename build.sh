@@ -2,7 +2,7 @@
 # Builds the flashable module zip.
 #
 # Used by both .github/workflows/release.yml and by hand during development, so
-# that what gets tested locally is byte-for-byte what CI publishes.
+# that what gets tested locally has the same payload as what CI publishes.
 #
 # Usage: ./build.sh [output-dir]
 set -eu
@@ -18,7 +18,7 @@ ZIP="$OUTDIR/${ID}-${VERSION}.zip"
 # Everything the module needs at runtime, plus the licence texts. Repo-only
 # files (update.json, .github, build.sh, CHANGELOG.md) stay out of the zip.
 PAYLOAD_DIRS="META-INF nvbk"
-PAYLOAD_FILES="customize.sh firmware.sh module.prop post-fs-data.sh system.prop LICENSE README.md"
+PAYLOAD_FILES="action.sh customize.sh firmware.sh module.prop post-fs-data.sh system.prop LICENSE README.md"
 
 rm -rf "$STAGE" "$ZIP"
 mkdir -p "$STAGE"
@@ -29,7 +29,7 @@ for f in $PAYLOAD_FILES; do cp "$SRCDIR/$f" "$STAGE/"; done
 # Android's sh chokes on CRLF, and a Windows checkout without .gitattributes
 # reintroduces it silently. Fail loudly rather than ship a dead module.
 if grep -rlU "$(printf '\r')" \
-      "$STAGE/customize.sh" "$STAGE/firmware.sh" "$STAGE/post-fs-data.sh" \
+      "$STAGE/action.sh" "$STAGE/customize.sh" "$STAGE/firmware.sh" "$STAGE/post-fs-data.sh" \
       "$STAGE/system.prop" "$STAGE/module.prop" "$STAGE/META-INF" \
       "$STAGE/nvbk/16/firmware.prop" "$STAGE/nvbk/17/firmware.prop" 2>/dev/null | grep -q .; then
   echo "ERROR: CRLF line endings in staged payload" >&2

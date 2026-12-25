@@ -13,7 +13,7 @@ jobs:
 
       # The module scripts run under Android's sh (mksh/ash), not bash.
       - name: Run ShellCheck
-        run: shellcheck -x -s sh build.sh customize.sh firmware.sh post-fs-data.sh
+        run: shellcheck -x -s sh action.sh build.sh customize.sh firmware.sh post-fs-data.sh
 
       - name: Test firmware selection and installation
         run: python3 -m unittest discover -s tests -v
@@ -24,7 +24,7 @@ jobs:
       - name: Reject CRLF in shipped text files
         run: |
           set -euo pipefail
-          bad=$(grep -rlU $'\r' customize.sh firmware.sh post-fs-data.sh system.prop module.prop META-INF nvbk/16/firmware.prop nvbk/17/firmware.prop || true)
+          bad=$(grep -rlU $'\r' action.sh customize.sh firmware.sh post-fs-data.sh system.prop module.prop META-INF nvbk/16/firmware.prop nvbk/17/firmware.prop || true)
           if [ -n "$bad" ]; then
             echo "::error::CRLF line endings would break these on Android:"
             echo "$bad"
@@ -33,11 +33,13 @@ jobs:
 
       # A Windows checkout has core.filemode=false, so an exec bit dropped there
       # goes unnoticed until a release fails on the runner with exit code 126.
-      - name: Ensure build.sh keeps its executable bit
+      - name: Ensure module scripts keep their executable bits
         run: |
           set -euo pipefail
-          mode=$(git ls-files -s build.sh | cut -d" " -f1)
-          if [ "$mode" != "100755" ]; then
-            echo "::error::build.sh is $mode in git, expected 100755"
-            exit 1
-          fi
+          for f in build.sh action.sh; do
+            mode=$(git ls-files -s "$f" | cut -d" " -f1)
+            if [ "$mode" != "100755" ]; then
+              echo "::error::$f is $mode in git, expected 100755"
+              exit 1
+            fi
+          done
