@@ -5,11 +5,13 @@
 MODDIR=${0%/*}
 [ "$MODDIR" = "$0" ] && MODDIR=$(pwd)
 PROBLEMS=0
+FIRMWARE_LOADED=0
 LOG="$MODDIR/post-fs-data.log"
 
 if [ -r "$MODDIR/firmware.sh" ]; then
   # shellcheck source=firmware.sh
   . "$MODDIR/firmware.sh"
+  FIRMWARE_LOADED=1
 fi
 
 SDK=$(getprop ro.build.version.sdk)
@@ -29,7 +31,7 @@ echo "OPlus ROM: $(getprop ro.build.version.oplusrom)"
 echo "Slot: ${SLOT:-unknown}"
 echo
 
-if command -v select_firmware >/dev/null 2>&1 && select_firmware "$SDK" "$MODDIR"; then
+if [ "$FIRMWARE_LOADED" -eq 1 ] && select_firmware "$SDK" "$MODDIR"; then
   echo "Selected Android: $IMAGE_ANDROID"
   echo "Bundled firmware: $IMAGE_FIRMWARE"
   echo "Image: $IMAGE_PATH"
